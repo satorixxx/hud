@@ -1,0 +1,21 @@
+name: speedo
+on: [push, workflow_dispatch]
+jobs:
+  speedo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out/arm64-v8a out/armeabi-v7a kelas
+          BIN=$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+          FLAG="-shared -fPIC -O2 -static-libstdc++ -Wl,-z,max-page-size=16384"
+          $BIN/aarch64-linux-android24-clang++ $FLAG speedo.cpp -o out/arm64-v8a/libspeedo.so
+          $BIN/armv7a-linux-androideabi24-clang++ $FLAG speedo.cpp -o out/armeabi-v7a/libspeedo.so
+          JAR=$(ls -d $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
+          D8=$(ls $ANDROID_HOME/build-tools/*/d8 | sort -V | tail -1)
+          javac --release 8 -cp $JAR -d kelas Speedo.java
+          $D8 --min-api 21 --lib $JAR --output out kelas/speedo/*.class
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speedo
+          path: out/
